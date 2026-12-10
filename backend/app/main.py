@@ -35,6 +35,10 @@ SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 @lru_cache(maxsize=None)
 def espn_summary(espn_id: str) -> dict:
+    # ESPN 403s datacenter IPs (Fly), so finished games are served from files saved locally
+    saved = Path(__file__).parent / "data" / "espn" / f"{espn_id}.json"
+    if saved.exists():
+        return json.loads(saved.read_text())
     req = Request(
         ESPN_SUMMARY_URL.format(espn_id),
         headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
