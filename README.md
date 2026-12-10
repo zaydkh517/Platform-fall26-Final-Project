@@ -6,13 +6,14 @@ The backend is Python with FastAPI, and the frontend is React with Vite.
 
 ## Running the backend
 
-The first time, set up a virtual environment and install the dependencies:
+The first time, set up a virtual environment, install the dependencies and start the server:
 
 ```bash
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8001
 ```
 
 After that, you only need to start the server:
@@ -71,7 +72,7 @@ Returns the same fields for one game, plus:
 
 The team names in `leaders` and `team_stats` match `winner` and `loser` exactly.
 
-It returns `404` if no Super Bowl was played that year, and `502` if ESPN can't be reached.
+It returns `404` if no Super Bowl was played that year, and `502` if the game has no saved stats and ESPN can't be reached.
 
 ### `GET /api/health`
 
@@ -81,6 +82,6 @@ Returns `{"status": "ok", "service": "fastapi"}` if the server is running.
 
 The list of games lives in `backend/app/data/super-bowls.json`. The scores, teams, dates and ESPN game IDs were pulled from ESPN's public API, and the MVPs were added by hand because ESPN doesn't include them.
 
-Stats for a single game are fetched live from ESPN's game summary endpoint, then cached while the server is running. ESPN only has detailed stats from Super Bowl XXIX (1995) onward, so for older games `leaders` is empty and `team_stats` has no entries. The score, teams and MVP still show for every game.
+Stats for each game come from ESPN's game summary endpoint and are saved in `backend/app/data/espn/`, one file per game, named by ESPN game ID. The backend serves these saved files instead of calling ESPN, because ESPN blocks requests from cloud servers like Fly.io. It only calls ESPN live for a game with no saved file. ESPN only has detailed stats from Super Bowl XXIX (1995) onward, so for older games `leaders` is empty and `team_stats` has no entries. The score, teams and MVP still show for every game.
 
 ESPN's API isn't officially documented, so it could change without notice.
