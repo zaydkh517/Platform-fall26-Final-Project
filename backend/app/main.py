@@ -1,7 +1,12 @@
 import json
 from functools import lru_cache
 from pathlib import Path
-from urllib.request import urlopen
+
+import logging
+import ssl
+from urllib.request import Request, urlopen
+
+import certifi
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,10 +29,17 @@ SUPER_BOWLS = json.loads((Path(__file__).parent / "data" / "super-bowls.json").r
 BY_YEAR = {sb["year"]: sb for sb in SUPER_BOWLS}
 ESPN_SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event={}"
 
+logger = logging.getLogger("uvicorn.error")
+SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+
 
 @lru_cache(maxsize=None)
 def espn_summary(espn_id: str) -> dict:
-    with urlopen(ESPN_SUMMARY_URL.format(espn_id), timeout=10) as response:
+    req = Request(
+        ESPN_SUMMARY_URL.format(espn_id),
+        headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
+    )
+    with urlopen(req, timeout=10, context=SSL_CONTEXT) as response:
         return json.load(response)
 
 @app.get("/api/health")
@@ -47,8 +59,10 @@ def super_bowl_by_year(year: int):
 
     try:
         data = espn_summary(sb["espn_id"])
-    except (OSError, ValueError):
-        raise HTTPException(status_code=502, detail="Could not load game stats from ESPN")
+
+    except (OSError, ValueError) as exc:
+        logger.exception("ESPN fetch failed for %s (espn_id=%s)", year, sb["espn_id"])
+        raise HTTPException(status_code=502, detail=f"Could not load game stats from ESPN ({exc})")
     
     leaders = [
         {
